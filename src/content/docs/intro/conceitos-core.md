@@ -10,11 +10,11 @@ Slash é uma biblioteca reativa moderna para construção de interfaces de usuá
 
 - **HTM** (Hyperscript Tagged Markup): Template strings para JSX-like syntax sem compilação
 - **Hyperscript**: Criação programática de elementos DOM
-- **Reactive Signals**: Sistema de reatividade baseado em signals para atualizações eficientes
+- **Reactive State**: Sistema de reatividade baseado em Observer Pattern para atualizações eficientes
 
 ### Por que Slash?
 
-Diferente de bibliotecas tradicionais como React ou Vue, Slash não utiliza Virtual DOM para gerenciar atualizações da interface. Em vez disso, usa um sistema de **reactive signals** que atualiza apenas os elementos específicos do DOM que dependem do estado alterado.
+Diferente de bibliotecas tradicionais como React ou Vue, Slash não utiliza Virtual DOM para gerenciar atualizações da interface. Em vez disso, usa um sistema de **estado reativo baseado em Observer Pattern** que atualiza apenas os elementos específicos do DOM que dependem do estado alterado.
 
 **Vantagens:**
 - Zero overhead de diffing do VDOM
@@ -24,7 +24,7 @@ Diferente de bibliotecas tradicionais como React ou Vue, Slash não utiliza Virt
 - TypeScript first-class support
 - API minimalista e intuitiva
 
-## Filosofia: htm + hyperscript + reactive signals
+## Filosofia: htm + hyperscript + reactive state
 
 ### HTM (Hyperscript Tagged Markup)
 
@@ -54,9 +54,9 @@ const element = h('div', { class: 'container' },
 )
 ```
 
-### Reactive Signals
+### Reactive State
 
-O coração do Slash é seu sistema de estado reativo baseado em signals:
+O coração do Slash é seu sistema de estado reativo baseado em Observer Pattern:
 
 ```typescript
 import { createState, html } from '@ezbug/slash'
@@ -74,6 +74,13 @@ const Counter = () => html`
 ```
 
 Quando `count.set()` é chamado, **apenas** os elementos DOM que dependem de `count` são atualizados - sem re-render completo do componente.
+
+**Arquitetura de Reatividade:** O Slash utiliza `createState()` que retorna objetos `State<T>` com métodos `get()`, `set()` e `watch()`. Esta abordagem combina:
+- **Auto-tracking**: Estados acessados durante renderização são rastreados automaticamente via `globalThis.__SLASH_TRACK_STATE__`
+- **Imutabilidade**: Deep cloning garante que o estado nunca seja mutado acidentalmente
+- **FCIS Pattern**: Lógica pura em `state-core.ts`, side effects em `state.ts`
+- **Batching**: Múltiplas atualizações podem ser agrupadas com `batch()` para uma única notificação
+- **Duck typing**: Sistema detecta qualquer objeto com `get()` e `subscribe()` como reativo
 
 ## Quando usar Slash?
 
@@ -96,11 +103,13 @@ Quando `count.set()` é chamado, **apenas** os elementos DOM que dependem de `co
 | Característica | Slash | React | Vue | Solid |
 |----------------|-------|-------|-----|-------|
 | VDOM | ❌ | ✅ | ✅ | ❌ |
-| Reactive Signals | ✅ | ❌ | ✅ (Composition API) | ✅ |
+| Reatividade | createState + Auto-tracking | Hooks/VDOM | Reactivity API | Fine-grained Signals |
 | SSR Nativo | ✅ | ✅ | ✅ | ✅ |
 | JSX sem build | ✅ (htm) | ❌ | ❌ | ❌ |
-| Bundle size | ~8KB | ~45KB | ~35KB | ~7KB |
+| Bundle size | ~10KB | ~45KB | ~35KB | ~7KB |
 | TypeScript | ✅ | ✅ | ✅ | ✅ |
+| Imutabilidade | ✅ (deep clone) | ❌ | ❌ | ❌ |
+| FCIS Pattern | ✅ | ❌ | ❌ | ❌ |
 
 ## Requisitos Mínimos
 

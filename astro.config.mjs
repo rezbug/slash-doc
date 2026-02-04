@@ -32,18 +32,50 @@ export default defineConfig({
 						{ label: 'Renderização Básica', slug: 'fundamentos/renderizacao' },
 						{ label: 'Sistema de Estado', slug: 'fundamentos/estado' },
 						{ label: 'Batch Updates', slug: 'fundamentos/batch' },
-						{ label: 'Componentes', slug: 'fundamentos/componentes' },
+					],
+				},
+				{
+					label: 'Componentes',
+					items: [
+						{ label: 'Conceitos', slug: 'componentes/conceitos' },
+						{ label: 'Lifecycle e Cleanup', slug: 'componentes/lifecycle' },
+					],
+				},
+				{
+					label: 'Roteamento',
+					items: [
+						{ label: 'Conceitos', slug: 'roteamento/conceitos' },
+						{ label: 'Navigation Guards', slug: 'roteamento/guards' },
+					],
+				},
+				{
+					label: 'Formulários',
+					items: [
+						{ label: 'Conceitos', slug: 'formularios/conceitos' },
+					],
+				},
+				{
+					label: 'Error Handling',
+					items: [
+						{ label: 'ErrorBoundary', slug: 'error-handling/error-boundary' },
 					],
 				},
 				{
 					label: 'Recursos Avançados',
 					items: [
-						{ label: 'Roteamento', slug: 'avancado/router' },
-						{ label: 'Formulários', slug: 'avancado/forms' },
-						{ label: 'Error Handling', slug: 'avancado/error-handling' },
 						{ label: 'Server-Side Rendering', slug: 'avancado/ssr' },
 						{ label: 'Data Loading', slug: 'avancado/data-loading' },
 						{ label: 'Hydration', slug: 'avancado/hydration' },
+					],
+				},
+				{
+					label: 'Exemplos Práticos',
+					items: [
+						{ label: 'Todo App (CSR)', slug: 'exemplos/todo-app' },
+						{ label: 'Blog com SSR', slug: 'exemplos/blog-ssr' },
+						{ label: 'SPA com Roteamento', slug: 'exemplos/spa-routing' },
+						{ label: 'Form Validation', slug: 'exemplos/form-validation' },
+						{ label: 'Data Fetching', slug: 'exemplos/data-fetching' },
 					],
 				},
 				{
@@ -51,15 +83,16 @@ export default defineConfig({
 					items: [
 						{ label: 'Developer Experience', slug: 'guias/dev-experience' },
 						{ label: 'Performance', slug: 'guias/performance' },
-						{ label: 'Exemplos Práticos', slug: 'guias/exemplos' },
 					],
 				},
 				{
 					label: 'Referência',
 					items: [
 						{ label: 'API Reference', slug: 'referencia/api' },
-						{ label: 'Comparações', slug: 'referencia/comparacoes' },
-						{ label: 'Migração', slug: 'referencia/migracao' },
+						{ label: 'Slash vs React', slug: 'referencia/slash-vs-react' },
+						{ label: 'Slash vs Vue', slug: 'referencia/slash-vs-vue' },
+						{ label: 'Slash vs Solid', slug: 'referencia/slash-vs-solid' },
+						{ label: 'Migração e Integração', slug: 'referencia/migracao' },
 					],
 				},
 			],

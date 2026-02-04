@@ -1,12 +1,46 @@
 ---
 title: Sistema de Estado
-description: State management reativo com signals
+description: State management reativo baseado em Observer Pattern
 ---
 
 
 ## `createState()` - Criação de Estado Reativo
 
 A função `createState()` cria um container de estado reativo que notifica automaticamente componentes quando o valor muda.
+
+### Arquitetura de Reatividade
+
+O Slash utiliza `createState()` que retorna objetos do tipo `State<T>`:
+
+```typescript
+// Interface pública para states
+type State<T> = {
+  get(): T;
+  set(value: T): void;
+  watch(callback: (value: T) => void): () => void;
+}
+
+// Interface genérica para objetos reativos (duck typing)
+type Reactive<T> = {
+  get(): T;
+  subscribe(fn: (v: T) => void): () => void;
+}
+```
+
+**Nota:** `State<T>` usa `watch()`, enquanto a interface genérica `Reactive<T>` usa `subscribe()`. O sistema detecta qualquer objeto com `get()` e `subscribe()` como reativo via duck typing. Estados criados com `createState` são compatíveis pois internamente adaptam `watch()` para o padrão `subscribe()` quando necessário.
+
+**Características principais:**
+
+- **FCIS Pattern**: Lógica pura em `state-core.ts` (deepClone, deepEqual, computeStateUpdate), side effects em `state.ts`
+- **Imutabilidade**: `get()` retorna deep clone, `set()` recebe deep clone
+- **Auto-tracking**: Durante renderização, `state.get()` notifica o sistema via `globalThis.__SLASH_TRACK_STATE__`
+- **Batching**: Múltiplas atualizações em `batch()` notificam apenas uma vez
+- **Reatividade granular**: Apenas elementos DOM dependentes são atualizados (usando comentários `<!--reactive-start:id-->` e `<!--reactive-end:id-->`)
+
+✅ 100% síncrono (sem microtasks)
+✅ Zero overhead de VDOM
+✅ Comportamento previsível e debugável
+✅ Facilmente testável (functional core com lógica pura)
 
 ### Assinatura
 
@@ -109,8 +143,55 @@ console.log(value1.count === value2.count) // true (valores iguais)
 - Garante imutabilidade
 - Facilita debugging e time-travel
 
-**SSR Tracking:**
-Em modo SSR, `get()` retorna um Proxy que rastreia acessos a propriedades para otimizar serialização.
+#### SSR Tracking com Proxy
+
+Em modo SSR (`globalThis.__SLASH_SSR__` ativo), `get()` retorna um **Proxy** que intercepta acessos a propriedades do estado. Isso permite rastrear quais propriedades são realmente usadas durante a renderização, otimizando a serialização de dados.
+
+```typescript
+const user = createState({
+  name: 'Alice',
+  email: 'alice@example.com',
+  avatar: 'large-image-data...'
+})
+
+// Em SSR, quando você acessa:
+const name = user.get().name
+
+// O Proxy registra via globalThis.__SLASH_TRACK_ACCESS__:
+// - state: user
+// - property: 'name'
+// - value: 'Alice'
+
+// Benefício: apenas 'name' é serializado, 'avatar' é ignorado
+```
+
+**Funcionalidades do Proxy SSR:**
+
+1. **Tracking de Propriedades**: Registra cada acesso via `__SLASH_TRACK_ACCESS__`
+2. **Tracking de Arrays**: Intercepta métodos como `.map()`, `.filter()`, `.slice()`
+3. **Serialização Otimizada**: Apenas propriedades acessadas são incluídas no HTML
+
+**Implementação:** [src/state.ts:105-150](../../src/state.ts:105-150)
+
+**Exemplo completo:**
+
+```typescript
+// Server-side
+const products = createState([
+  { id: 1, name: 'Product 1', description: 'Long text...', reviews: [...] },
+  { id: 2, name: 'Product 2', description: 'Long text...', reviews: [...] }
+])
+
+// Template acessa apenas 'id' e 'name'
+const html = `
+  <ul>
+    ${products.get().map(p => `<li>${p.id}: ${p.name}</li>`).join('')}
+  </ul>
+`
+
+// Sistema registra: products[].id, products[].name
+// 'description' e 'reviews' não são serializados → economia de banda
+```
 
 ### `set()` - Atualizar Valor
 
@@ -175,11 +256,57 @@ watch(callback: (newValue: T) => void): () => void
 - Watchers são notificados na ordem de registro
 - Não há notificação se valor não mudou (deep equal)
 
+## Duck Typing e Interface Reactive<T>
+
+Slash utiliza **duck typing** para detectar objetos reativos. Qualquer objeto que implemente a interface `Reactive<T>` é tratado como reativo pelo sistema de renderização:
+
+```typescript
+type Reactive<T> = {
+  get(): T;
+  subscribe(fn: (v: T) => void): () => void;
+}
+```
+
+### Diferença entre State<T> e Reactive<T>
+
+- **`State<T>`**: Interface específica retornada por `createState()`, usa o método `watch()`
+- **`Reactive<T>`**: Interface genérica para qualquer objeto reativo, usa `subscribe()`
+
+```typescript
+// State<T> - API específica do Slash
+const count = createState(0)
+count.watch((value) => console.log(value))  // método watch()
+
+// Reactive<T> - Interface genérica compatível
+const customReactive: Reactive<number> = {
+  get: () => 42,
+  subscribe: (fn) => {
+    // lógica de subscription
+    return () => {} // cleanup
+  }
+}
+```
+
+### Compatibilidade via Adaptador
+
+Estados criados com `createState` são compatíveis com `Reactive<T>` através de um adaptador interno. Durante a renderização, o sistema detecta objetos reativos e os trata apropriadamente:
+
+```typescript
+// Internamente, quando um State<T> é usado em templates
+// o sistema adapta watch() para subscribe() automaticamente
+const element = html`<p>${count}</p>`
+// count.watch() é chamado internamente para observar mudanças
+```
+
+**Implementação:** [src/types.ts:7-10](../../src/types.ts:7-10) define a interface `Reactive<T>`
+
 ## Reatividade Automática
 
 Estados são **automaticamente reativos** em componentes. Quando você usa um state em um componente, o componente se inscreve automaticamente para re-render quando o state muda.
 
-### Como Funciona
+### Auto-tracking em Templates
+
+Em templates HTML, estados passados diretamente são rastreados automaticamente:
 
 ```typescript
 import { html, createState, render } from '@ezbug/slash'
@@ -200,9 +327,58 @@ render(Counter(), '#app')
 
 **O que acontece:**
 1. Durante a renderização, `${count}` acessa `count.get()`
-2. O componente é **rastreado** como dependente de `count`
-3. Quando `count.set()` é chamado, apenas o elemento `<p>` é atualizado
+2. O sistema de renderização detecta o objeto reativo e registra um watcher
+3. Quando `count.set()` é chamado, apenas o nó de texto dentro de `<p>` é atualizado
 4. **Sem re-render completo do componente** - apenas o nó afetado
+
+**Implementação:** Marcadores `<!--reactive-start:id-->` e `<!--reactive-end:id-->` delimitam regiões reativas no DOM
+
+### Auto-tracking em Componentes com `renderComponent`
+
+Para componentes que precisam de **re-renderização completa** quando qualquer estado muda, use `renderComponent()`:
+
+```typescript
+import { createState } from '@ezbug/slash'
+import { renderComponent } from '@ezbug/slash/rendering/component-watch'
+
+const firstName = createState('Alice')
+const lastName = createState('Smith')
+
+const UserProfile = () => {
+  // Acessar estados durante renderização os rastreia automaticamente
+  const first = firstName.get()
+  const last = lastName.get()
+
+  return html`
+    <div>
+      <h1>${first} ${last}</h1>
+      <p>Full name has ${(first + ' ' + last).length} characters</p>
+    </div>
+  `
+}
+
+// renderComponent rastreia TODOS os estados acessados
+const container = renderComponent(UserProfile, document.body)
+
+// Quando QUALQUER estado muda, componente re-renderiza completamente
+firstName.set('Bob')  // Re-renderiza UserProfile
+lastName.set('Jones') // Re-renderiza UserProfile
+```
+
+**Como funciona `renderComponent`:**
+
+1. **Context de Rastreamento**: Cria um contexto que monitora todos os `state.get()` chamados
+2. **Primeira Renderização**: Executa o componente e registra quais estados foram acessados
+3. **Watchers Automáticos**: Adiciona `watch()` em todos os estados acessados
+4. **Re-renderização**: Quando qualquer estado muda, limpa o DOM anterior e re-executa o componente
+5. **Cleanup**: Remove watchers quando o componente é destruído
+
+**Implementação:** [src/rendering/component-watch.ts:27-108](../../src/rendering/component-watch.ts:27-108)
+
+**Quando usar:**
+- ✅ Componentes com lógica computacional que depende de múltiplos estados
+- ✅ Componentes onde é difícil isolar partes reativas específicas
+- ❌ Templates simples (use `html` diretamente para melhor performance)
 
 ### Tracking de Estados
 
